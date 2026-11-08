@@ -29,12 +29,13 @@ vi.mock("./piClient", () => ({
     }
 
     request = mocks.request;
+    cancelRequest = vi.fn();
     close = mocks.close;
     pushLine = vi.fn();
   },
 }));
 
-import { compactPiContext, stopPiSession } from "./pi";
+import { compactPiContext, sendPiTurn, stopPiSession } from "./pi";
 import type { HarnessEvent } from "../../core/types";
 
 describe("Pi live session", () => {
@@ -162,5 +163,26 @@ describe("Pi live session", () => {
       { type: "status", text: "Plugin ready" },
     ]);
     await stopPiSession("pi-ansi");
+  });
+
+  it("ends the turn when an extension command handles the prompt", async () => {
+    mocks.request.mockImplementation(
+      async (command: Record<string, unknown>) => {
+        if (command.type === "get_state")
+          return { data: { sessionId: "pi_cmd" } };
+        if (command.type === "prompt")
+          return { data: { disposition: "handled" } };
+        return { data: {} };
+      },
+    );
+    await sendPiTurn({
+      sessionId: "pi-cmd",
+      cwd: "/repo",
+      model: "pi:default",
+      runtimeMode: "supervised",
+      text: "/rpc-prefill",
+      onEvent: () => undefined,
+    });
+    await stopPiSession("pi-cmd");
   });
 });

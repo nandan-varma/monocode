@@ -626,14 +626,16 @@ async function runTurn(
           }),
           id: promptId,
         },
-        flavor.id === "omp" ? COMPACT_TIMEOUT_MS : 15_000,
+        COMPACT_TIMEOUT_MS,
       ),
       turnPromise.then(() => null),
     ]);
     input.onAccepted?.();
+    // An extension command took the prompt and no run started for it.
+    const data = asRecord(response?.data);
     if (
-      flavor.id === "omp" &&
-      asRecord(response?.data)?.agentInvoked === false
+      (flavor.id === "omp" && data?.agentInvoked === false) ||
+      data?.disposition === "handled"
     ) {
       finishActiveTurn(live, [
         { type: "message.completed" },
